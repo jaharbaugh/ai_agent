@@ -49,19 +49,26 @@ def main():
     messages = [
     types.Content(role='user', parts=[types.Part(text=prompt)]),
     ]
-
-    response = client.models.generate_content(
-    model='gemini-2.0-flash-001', 
-    contents=messages,
-    config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt),
+    verbose ="--verbose" in sys.argv
+    for i in range(20):
+        response = client.models.generate_content(
+        model='gemini-2.0-flash-001', 
+        contents=messages,
+        config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt),
     )
 
-    if not response.function_calls:
-        print(response.text)
-    else:
+        for candidate in response.candidates:
+            messages.append(candidate.content)
+
+        if not response.function_calls:
+            print(response.text)
+            break
+        
         for call in response.function_calls:
-            verbose ="--verbose" in sys.argv
+                
             results = call_function(call, verbose)
+            function_response_message = types.Content(role='user', parts=[results.parts[0]])
+            messages.append(function_response_message)
 
             if not results.parts[0].function_response.response:
                 raise Exception("Missing function response")
@@ -74,6 +81,8 @@ def main():
         print(f'User prompt: {prompt}')
         print(f'Prompt tokens: {response.usage_metadata.prompt_token_count}')
         print(f'Response tokens: {response.usage_metadata.candidates_token_count}')
-    
+
+
+
 if __name__ == "__main__":
     main()
